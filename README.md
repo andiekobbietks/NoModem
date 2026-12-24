@@ -281,6 +281,143 @@ Step by step, with hardware, crystal and troubleshooting: **[Getting started](do
 | Signing in to any cell without per-cell tables | ⬜ |
 | IPv6, SMS, roaming, power saving | ⬜ |
 
+## NoModem TRL advancement programme
+
+This programme sets out a staged route from the current ESP32-S3 LTE user-equipment (UE) implementation to a Raspberry Pi cellular gateway and, separately, an independently operated private LTE test network. It is an engineering plan, not a claim that these later milestones have already been completed.
+
+### Programme objectives
+
+1. **LTE connectivity (M1):** reproduce and measure reliable end-to-end data communication from NoModem running as LTE UE, through an authorised test cell and a properly configured cellular core, to an external endpoint.
+2. **Raspberry Pi gateway (M2):** integrate the ESP32-S3 with a Raspberry Pi 5 so that the Pi can use the cellular connection and provide a managed network service to other clients.
+3. **Private LTE test network (M3):** develop and validate an independently controlled LTE test cell and core-network environment, including the base-station/data-plane work required for a private network.
+
+These are distinct milestones. Successful UE attachment or socket tests do not, by themselves, demonstrate a working Pi gateway or a complete private LTE network.
+
+### Starting position and constraints
+
+The repository already reports successful SoftSIM authentication, IP allocation, DNS, UDP and TCP tests on an authorised laboratory cell. The published test evidence includes 24 successful runs out of 24. M1 therefore focuses on establishing a reproducible baseline, recording evidence and validating the complete data path under a controlled test plan, rather than implying that LTE UE functionality starts from zero.
+
+Current programme position:
+
+| Item | Position |
+|---|---|
+| Raspberry Pi | Raspberry Pi 5 available |
+| ESP32-S3 development board | Not yet purchased |
+| LTE test-network access | To be arranged |
+| SoftSIM and matching test credentials | Must be obtained for the authorised test network |
+| Initial hardware budget | Up to £100 |
+| Intended outcomes | M1 LTE data connectivity, M2 Pi gateway, M3 private LTE test network |
+
+**The £100 is an initial hardware allowance, not a budget for a complete LTE laboratory.** Access to a suitable test cell, core network, credentials and authorised RF environment is a prerequisite for M1. Do not buy SDRs, cellular-core equipment or RF accessories until the lab arrangement and exact interfaces have been confirmed.
+
+### M1: End-to-end LTE connectivity demonstrator
+
+**Objective:** demonstrate repeatable, bidirectional IP data communication from the ESP32-S3 through an authorised LTE test cell and configured cellular core, using the core's internet breakout to reach an external test endpoint.
+
+The intended path is:
+
+`ESP32	ext{-}S3 UE \rightarrow LTE\ test\ cell/eNodeB \rightarrow EPC/core \rightarrow internet\ breakout \rightarrow test\ endpoint`
+
+The M1 work is divided into the following stages:
+
+1. **Repository and build baseline**
+   - Record the exact repository commit, board/module variant, ESP-IDF version and build configuration.
+   - Reproduce the receive-only `cell_scan` build and its self-test before any transmission work.
+   - Record build output, firmware identity, board details and scanner results. Redact cell identifiers and location-revealing information before publishing logs.
+   - Confirm the current `lte_sockets` example and its documented limitations against the code and test environment.
+
+2. **Board bring-up**
+   - Obtain a supported ESP32-S3 development board and a suitable data-capable USB cable.
+   - Confirm flashing, serial-console access, flash configuration and crystal calibration.
+   - Run the receive-only scanner and built-in self-test. Scanning is not a substitute for authorisation to transmit.
+
+3. **Authorised test-network access**
+   - Arrange access to a compatible LTE test cell and EPC/core, or an integrated test-network environment.
+   - Obtain a SoftSIM profile and matching subscriber credentials provisioned for that core. A normal commercial SIM is not a substitute for compatible test credentials.
+   - Confirm the supported band, bandwidth, cell parameters, antenna/RF connection and core configuration with the lab before building a transmitting configuration.
+   - Use only a shielded or conducted setup and a test cell/frequencies for which explicit permission to transmit has been granted. Never transmit on a public operator network or licensed spectrum without the required authorisation.
+
+4. **End-to-end data validation**
+   - Attach the UE and verify authentication, bearer/session establishment, assigned IP configuration and DNS.
+   - Exchange application data in both directions with a controlled endpoint beyond the core's internet breakout.
+   - Test DNS, TCP and UDP separately. Record throughput, latency, packet loss, timeouts, memory use and reconnect behaviour where measurable.
+   - Repeat tests after controlled link interruptions and preserve the logs and configuration needed for another person to reproduce the result.
+
+**Proposed M1 acceptance criteria**
+
+- 10 consecutive successful attachment and bearer-establishment attempts in the agreed test environment.
+- Valid IP and DNS configuration on each successful attachment.
+- 10 consecutive successful DNS lookups.
+- Successful bidirectional TCP application-data exchange with an external test endpoint.
+- Successful bidirectional UDP exchange, with packet loss measured and reported.
+- A 30-minute observation run, recording any link loss, packet loss and recovery.
+- Five deliberate interruption/reconnection trials, with reconnection time recorded.
+- A reproducibility record containing the software commit, build settings, board details, test-network configuration references (without secrets), test procedure and sanitised logs.
+
+These are programme acceptance targets, not claims about current performance. Results must be measured on the actual test setup. The existing implementation documents a small MTU and short links with automatic reconnection, so test applications must account for packet-size limits and link interruptions.
+
+### M2: Raspberry Pi 5 cellular gateway
+
+After M1 is reproducible, investigate and implement a host connection between the ESP32-S3 and Raspberry Pi 5. The Pi is the gateway host and development/monitoring platform; its built-in Wi-Fi or Bluetooth is not the NoModem LTE radio.
+
+Work packages:
+
+- Define and test the ESP32-to-Pi transport. Candidate approaches include USB serial with a framed data protocol or a supported USB networking interface. Do not assume that the existing ESP-IDF network interface automatically appears as USB Ethernet.
+- Implement the host-side interface and document framing, flow control, reconnect behaviour and error handling.
+- Add routing, NAT and DNS forwarding on the Pi where appropriate.
+- Add service health, connection state, logs and basic performance monitoring.
+- Validate that a separate client can pass traffic through the Pi and the NoModem LTE UE.
+- Document startup, recovery, security boundaries and reproducible deployment.
+
+The transport choice is an engineering decision to be made after checking the ESP32-S3 USB capabilities and the current NoModem firmware architecture.
+
+### M3: Private LTE test network
+
+M3 is a separate radio-access-network and core-network engineering milestone. It requires a suitable authorised test-cell platform, compatible RF hardware, a configured LTE core, subscriber provisioning and a controlled RF environment.
+
+Work packages:
+
+- Select a lab architecture and compatible eNodeB/RF platform based on verified hardware and software support.
+- Configure the core, subscriber database and test credentials.
+- Validate registration and data service using known-good test equipment before integrating NoModem.
+- Assess the repository's experimental `cell_tower`/base-station work and identify the missing data-plane, core integration and internet-breakout functionality.
+- Demonstrate a controlled private-network data path and document limitations, RF conditions and repeatability.
+
+No specific SDR, RF front end, amplifier, antenna or attenuator is prescribed here. Those parts must be selected only after the frequency range, power levels, connector types and conducted/shielded test arrangement are known. This milestone is not achievable simply by purchasing an ESP32-S3 or Raspberry Pi.
+
+### Initial hardware requirements and purchasing gate
+
+The project README states that ESP32-S3 boards with at least 4 MB of flash should work, while the project has been tested on an ESP32-S3-WROOM-1U-based board. The following is therefore a practical starting specification, subject to confirming the exact board against the current build configuration:
+
+| Item | Requirement / recommendation | Status |
+|---|---|---|
+| Raspberry Pi 5 | Existing host for development, logs and later gateway work | Available |
+| ESP32-S3 board | ESP32-S3, at least 4 MB flash, USB connection suitable for flashing and console access | Not yet purchased |
+| Antenna connector | WROOM-1U / external antenna variant is a useful recommendation for antenna flexibility; not stated as a universal requirement | Confirm board variant |
+| USB cable | Data-capable cable compatible with the selected board | To confirm |
+| SoftSIM | Profile and matching credentials provisioned for the selected test core | To arrange |
+| LTE cell and EPC/core | Compatible authorised lab environment, initially targeting the documented 10 MHz band 1 path | To arrange |
+| RF accessories | Only as specified by the lab after reviewing the conducted/shielded setup | Do not purchase yet |
+
+Keep the first purchase within the £100 allowance and prioritise a supported ESP32-S3 development board. Do not treat a board listing as verified compatibility until the module, flash size, USB interface and project build settings have been checked. Do not purchase a cellular modem: the purpose of NoModem is to implement the LTE UE on the ESP32-S3 itself.
+
+### Evidence and change control
+
+Maintain an evidence record for each milestone with:
+
+- milestone and test-case identifier;
+- repository commit and firmware/build configuration;
+- board and host hardware details;
+- authorised test-environment description, with sensitive network credentials excluded;
+- expected and observed result;
+- timestamps and measured performance;
+- sanitised logs and any failure/recovery notes;
+- pass/fail decision and outstanding limitations.
+
+Keep SIM keys, SoftSIM profiles, private cell configuration and other credentials out of Git. Use the repository's `private/` workflow and ensure secrets are excluded from commits, issue reports and public logs.
+
+**Next action:** complete the repository/build audit and arrange access to a compatible authorised LTE test network before committing the initial hardware spend. M1 evidence is the gate for M2 gateway integration; M2 and M3 should proceed as separate workstreams with their own acceptance tests.
+
 ## Support the project
 
 NoModem is a side project, tested in short slots in an academic lab close to my place that lets me use its test
